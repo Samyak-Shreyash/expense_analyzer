@@ -25,16 +25,19 @@ import org.springframework.stereotype.Component;
  * Also handles layouts where the date sits on its own line and the description wraps until a line
  * ending in amount + balance, and layouts where a wrapped row's first lines come before the line with
  * date + amounts (Axis Bank as PDFBox reads it). A trailing branch-code column is ignored.
+ * HDFC layout: dd/mm/yy dates, reference + value date before the amounts, and narration wrapping onto
+ * the line after the row; a reversal's amount carries a minus sign.
  * Caller owns the stream. Expects an unencrypted PDF (uploads are unlocked first). Never logs text.
  */
 @Component
 public class PdfStatementParser {
 
-    private static final String DATE = "\\d{2}[-/]\\d{2}[-/]\\d{4}|\\d{2}-[A-Za-z]{3}-\\d{4}";
+    private static final String DATE = "\\d{2}[-/]\\d{2}[-/]\\d{4}|\\d{2}-[A-Za-z]{3}-\\d{4}|\\d{2}/\\d{2}/\\d{2}";
     private static final String AMOUNT = "\\d[\\d,]*\\.\\d{2}";
-    private static final String END = "(" + AMOUNT + ")\\s+(" + AMOUNT + ")(?:\\s*(?i:cr|dr))?(?:\\s+\\d{1,6})?$";
-    // date [value date] description amount balance [Cr|Dr] [branch code]
-    private static final Pattern TXN = Pattern.compile("^(" + DATE + ")\\s+(?:(?:" + DATE + ")\\s+)?(.+?)\\s+" + END);
+    private static final String END = "-?(" + AMOUNT + ")\\s+(" + AMOUNT + ")(?:\\s*(?i:cr|dr))?(?:\\s+\\d{1,6})?$";
+    // date [value date] description [[reference] value date] amount balance [Cr|Dr] [branch code]
+    private static final Pattern TXN = Pattern.compile(
+            "^(" + DATE + ")\\s+(?:(?:" + DATE + ")\\s+)?(.+?)(?:(?:\\s+\\d+)?\\s+(" + DATE + "))?\\s+" + END);
     private static final Pattern DATE_ONLY = Pattern.compile("^(" + DATE + ")$");
     // last line of a multi-line row: [description tail] amount balance [Cr|Dr] [branch code]
     private static final Pattern ROW_END = Pattern.compile("^(.*?)\\s*" + END);
@@ -73,14 +76,36 @@ public class PdfStatementParser {
             StringBuilder pendingDesc = new StringBuilder();
             int pendingLine = 0;
             StringBuilder lead = new StringBuilder(); // undated lines since the last row: the next row's first lines
+            String[] held = null; // HDFC row (date, description, amount, balance) waiting for its wrapped line
+            int heldLine = 0;
             for (int i = 0; i < lines.length; i++) {
                 String line = lines[i].trim();
                 Matcher t = TXN.matcher(line);
-                if (t.matches()) {
+                boolean txn = t.matches();
+                if (held != null) {
+                    // ponytail: takes one wrapped line; collect until the next row if HDFC narration wraps further
+                    boolean wrap = !txn && !line.isEmpty() && !DATE_ONLY.matcher(line).matches();
+                    if (wrap) {
+                        StringBuilder desc = new StringBuilder(held[1]);
+                        appendWrapped(desc, line);
+                        held[1] = desc.toString();
+                    }
+                    previous = row(heldLine, held[0], held[1], held[2], held[3], previous, txns, errors);
+                    held = null;
+                    if (wrap) {
+                        continue;
+                    }
+                }
+                if (txn) {
                     pendingDate = null;
-                    appendWrapped(lead, t.group(2));
                     budget.checkRow(4);
-                    previous = row(i + 1, t.group(1), lead.toString(), t.group(3), t.group(4), previous, txns, errors);
+                    if (t.group(3) != null) { // value date after the reference (HDFC): narration wraps below, not above
+                        held = new String[] {t.group(1), t.group(2), t.group(4), t.group(5)};
+                        heldLine = i + 1;
+                    } else {
+                        appendWrapped(lead, t.group(2));
+                        previous = row(i + 1, t.group(1), lead.toString(), t.group(4), t.group(5), previous, txns, errors);
+                    }
                     lead.setLength(0);
                     continue;
                 }
@@ -112,6 +137,9 @@ public class PdfStatementParser {
                 } else {
                     appendWrapped(lead, line);
                 }
+            }
+            if (held != null) {
+                previous = row(heldLine, held[0], held[1], held[2], held[3], previous, txns, errors);
             }
             if (txns.isEmpty() && errors.isEmpty()) {
                 // No text layer (scanned) or a layout without amount + balance columns.
