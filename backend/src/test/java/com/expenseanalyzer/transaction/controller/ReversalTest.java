@@ -258,6 +258,22 @@ class ReversalTest {
     }
 
     @Test
+    void theReversedFilterHidesOrKeepsOnlyPairedRows() throws Exception {
+        UUID failed = tx(alice, "DEBIT", "500.00");
+        UUID refund = tx(alice, "CREDIT", "500.00");
+        UUID other = tx(alice, "DEBIT", "300.00");
+        pair(ALICE, failed, refund, 200);
+
+        mockMvc.perform(get("/api/transactions").param("reversed", "false").header("Authorization", bearer(ALICE)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(other.toString()));
+        mockMvc.perform(get("/api/transactions").param("reversed", "true").header("Authorization", bearer(ALICE)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2));
+    }
+
+    @Test
     void pairingClearsThePendingMark() throws Exception {
         UUID failed = tx(alice, "DEBIT", "500.00");
         UUID refund = tx(alice, "CREDIT", "500.00");

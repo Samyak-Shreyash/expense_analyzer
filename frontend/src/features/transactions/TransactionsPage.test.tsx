@@ -863,7 +863,7 @@ describe('TransactionsPage', () => {
     it('hides the share checkbox while sharing is off and links to the setting', async () => {
       renderPage()
       fireEvent.click(await screen.findByRole('button', { name: addMerchant }))
-      expect(screen.queryByRole('checkbox')).toBeNull()
+      expect(screen.queryByRole('checkbox', { name: 'Share this name with other users' })).toBeNull()
       const link = screen.getByRole('link', {
         name: 'Sharing is off — manage in Merchant names',
       })

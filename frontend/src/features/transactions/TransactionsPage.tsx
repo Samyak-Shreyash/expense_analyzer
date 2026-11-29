@@ -32,6 +32,7 @@ const FORM_KEYS = [
   'transfer',
   'minAmount',
   'maxAmount',
+  'showReversed',
 ] as const
 const LINK_KEYS = ['merchantId', 'personId', 'statementId'] as const
 
@@ -113,7 +114,13 @@ export function TransactionsPage() {
     const filter = Object.fromEntries(
       [...FORM_KEYS, ...LINK_KEYS].map((k) => [k, current.get(k) ?? undefined]),
     )
-    listTransactions({ ...filter, page: Number(current.get('page') ?? 0) })
+    const { showReversed, ...rest } = filter
+    listTransactions({
+      ...rest,
+      // Failed payments paired with their refund stay out of every view unless asked for.
+      reversed: showReversed ? undefined : 'false',
+      page: Number(current.get('page') ?? 0),
+    })
       .then((r) => {
         if (!live) return
         setResult(r)
@@ -302,6 +309,16 @@ export function TransactionsPage() {
             value={draft.maxAmount}
             onChange={(e) => setDraft({ ...draft, maxAmount: e.target.value })}
           />
+        </label>
+        <label className={styles.check}>
+          <input
+            type="checkbox"
+            checked={draft.showReversed === 'true'}
+            onChange={(e) =>
+              setDraft({ ...draft, showReversed: e.target.checked ? 'true' : '' })
+            }
+          />
+          Show failed and refunded
         </label>
         <button className={shared.button} type="submit">
           Apply filters

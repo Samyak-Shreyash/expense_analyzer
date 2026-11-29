@@ -63,10 +63,11 @@ public class TransactionController {
             @RequestParam(required = false) Boolean reversalPending,
             @RequestParam(required = false) Boolean duplicate,
             @RequestParam(required = false) UUID loanId,
+            @RequestParam(required = false) Boolean reversed,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
         TransactionFilter filter = new TransactionFilter(q, statementId, from, to, merchantId, direction, minAmount, maxAmount,
-                category, transfer, personId, reversalPending, duplicate, loanId);
+                category, transfer, personId, reversalPending, duplicate, loanId, reversed);
         PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE), NEWEST_FIRST);
         return PageResponse.of(transactionService.list(jwt.getSubject(), filter, pageable), r -> r);
     }

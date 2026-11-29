@@ -281,6 +281,8 @@ export type TransactionQuery = {
   reversalPending?: string
   /** Keeps only this loan's EMIs. */
   loanId?: string
+  /** 'false' hides failed payments paired with their refund; 'true' keeps only those. */
+  reversed?: string
   minAmount?: number
   maxAmount?: number
   page?: number

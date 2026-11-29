@@ -57,6 +57,7 @@ desktop.ini
 /graphify*
 .rtk/*
 agents.md
+archive.zip
 
 *package*.json
 !frontend/package.json

@@ -155,11 +155,27 @@ class PdfStatementParserTest {
     }
 
     @Test
-    void pdfWithoutTransactionsIsUnreadable() throws IOException {
-        ParsedStatement r = parse(pdf("Hello world"));
-        assertThat(r.transactions()).isEmpty();
-        assertThat(r.errors()).extracting(RowError::code).containsExactly(RowErrorCode.UNREADABLE_FILE);
+    void hdfcRowsWithValueDateAndWrapBelowAreParsed() throws IOException {
+        // HDFC: dd/mm/yy, reference + value date before the amounts, narration wraps onto the next line.
+        ParsedStatement r = parse(pdf(
+                "Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance",
+                "01/11/26 IMPS-111-TEST USER-BANK-X 0000000000000111 01/11/26 1,000.00 9,000.00",
+                "XXXXXX1234-IMPS TRANSACTION",
+                "05/11/26 ATW-CARD-ATM ONE 0000000000000222 05/11/26 500.00 8,500.00",
+                "05/11/26 ATW-CARD-ATM ONE 0000000000000222 05/11/26 -500.00 9,000.00",
+                "26/11/26 SALARY CREDIT 0000000000000333 26/11/26 2,000.00 11,000.00",
+                "STATEMENT SUMMARY :-"));
+        assertThat(r.errors()).extracting(RowError::code).containsExactly(RowErrorCode.AMBIGUOUS_DIRECTION);
+        assertThat(r.transactions()).extracting(t -> t.rawDescription(), t -> t.type())
+                .containsExactly(
+                        tuple("ATW-CARD-ATM ONE", "DEBIT"),
+                        tuple("ATW-CARD-ATM ONE", "CREDIT"),
+                        tuple("SALARY CREDIT", "CREDIT"));
+        assertThat(r.transactions().get(1).amount()).isEqualByComparingTo("500.00");
     }
+
+    @Test
+    void pdfWithoutTransactionsIsUnreadable() throws IOException {
 
     @Test
     void nonPdfIsUnreadable() {

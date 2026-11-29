@@ -129,6 +129,10 @@ public class TransactionService {
         if (f.reversalPending() != null) {
             spec = spec.and((root, q, cb) -> cb.equal(root.get("reversalPending"), f.reversalPending()));
         }
+        if (f.reversed() != null) {
+            spec = spec.and((root, q, cb) -> f.reversed()
+                    ? cb.isNotNull(root.get("reversalPairId")) : cb.isNull(root.get("reversalPairId")));
+        }
         if (f.duplicate() != null) {
             spec = spec.and((root, q, cb) -> cb.equal(root.get("duplicate"), f.duplicate()));
         }

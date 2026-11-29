@@ -210,3 +210,11 @@
     opacity: 1;
   }
 }
+
+.check {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  align-self: end;
+  height: var(--control-height);
+}
