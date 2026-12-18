@@ -61,7 +61,7 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 
 	implementation 'org.apache.commons:commons-csv:1.14.1'
-	implementation 'org.apache.poi:poi-ooxml:6.0.0'
+	implementation 'org.apache.poi:poi-ooxml:6.0.1'
 	implementation 'org.apache.pdfbox:pdfbox:3.0.8'
 
 	// Object storage (S3 API; RustFS locally)
